@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Picking Multi-Producto con Fotos</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5;}
+  label, select, input, button { display: block; width: 100%; max-width: 400px; margin: 10px 0; }
+  video { width: 100%; max-width: 400px; }
+  #preview img { max-height: 80px; margin: 5px; border: 1px solid #ccc; }
+  table { border-collapse: collapse; width: 100%; max-width: 800px; margin-top: 20px; background: white;}
+  th, td { border: 1px solid #ddd; padding: 8px; text-align: center; vertical-align: middle;}
+  th { background-color: #007bff; color: white;}
+  button { background-color: #007bff; color: white; border: none; padding: 10px; cursor: pointer;}
+  button:hover { background-color: #0056b3; }
+</style>
+</head>
+<body>
+
+<h2>Picking Multi-Producto con Fotos</h2>
+
+<label>Selecciona Producto:</label>
+<select id="producto">
+  <option value="">-- Selecciona --</option>
+  <option>2 pack Pepsi+Seven 7up 3 litros</option>
+  <option>2 pack Pepsi + Squiz 3 litros</option>
+  <option>2 Pack 3 Litros Pepsi/Mirinda Naranja</option>
+  <option>2 Pack 3 Litros Pepsi Pet</option>
+  <option>2 Pack 3 Litros Pepsi/Grapette</option>
+  <option>Salutaris + Ting 3000 Pet X2</option>
+  <option>2 pack Pepsi 3 lts + ting 3 lts</option>
+  <option>Pepsi+Salu surtido 3000 pet X2</option>
+  <option>Salu+Seven surtido 3000 pet X2</option>
+  <option>2 pack pepsi + seven 2 litros</option>
+  <option>2PK Seven Up 2000Ml PET</option>
+  <option>2 PACK PEPSI + LIPTON 2.5 ML</option>
+  <option>CSD+ lipton 3L Pet 3 Pack S/P CON SEVEN</option>
+  <option>CSD+Lipton 3L+2.5L Pet 3 Pack S/P GRAPETTE</option>
+  <option>Redbull Original 250ml lata 4pack</option>
+  <option>PEPSI COLA 2.5L PRB X6 CAMPERO</option>
+  <option>6 Pack Petit Dream Cap 24/330 ml</option>
+  <option>6PK PETI SURT 200ML TET X24 PA</option>
+  <option>6 Pack Gatorade Surtido spor cap 600 ml</option>
+  <option>6 Pack Aqua 750 Ml PET</option>
+  <option>6 pack caja pepsi 12oz lata</option>
+  <option>Surtido salutaris 355 ml lata x6</option>
+  <option>6 Pack caja Lata 12onz Salutaris</option>
+  <option>6 Pack caja Seven Up 12 Onzas Lata</option>
+  <option>6 Pack caja Mountain Dew Lata 12 Oz</option>
+  <option>6 Pack caja Seven Up Light 12 Onzas Lata</option>
+  <option>6 Pack California 500 Ml Pet Surtido</option>
+  <option>8 pack Seven Light + Black lata 355 Ml</option>
+  <option>8 Pack Pepsi 8 Onzas Lata</option>
+  <option>8 pack lata black 355 ml</option>
+  <option>8 Pack Pepsi Zero Onzas</option>
+  <option>8 PK PEPSI SEVEN MIRINDA 8 OZ 237 ML LATA</option>
+  <option>Pepsi Black 355 Pet X8</option>
+  <option>Aqua 750 ml PET*24 Farmacia Galeno</option>
+</select>
+
+<label>Cantidad en cajas:</label>
+<input type="number" id="cantidad" min="1" />
+
+<label>Tomar Fotos:</label>
+<video id="video" autoplay playsinline></video>
+<button id="btnFoto" type="button">📸 Tomar Foto</button>
+<div id="preview"></div>
+
+<button id="guardar" type="button">💾 Agregar Producto</button>
+<button id="generarPDF" type="button">📄 Generar PDF</button>
+<button id="borrarTodo" type="button" style="background:#dc3545;">🗑️ Borrar Todo</button>
+
+<table>
+  <thead>
+    <tr><th>Producto</th><th>Cantidad</th><th>Fotos</th><th>Acciones</th></tr>
+  </thead>
+  <tbody id="tabla"></tbody>
+</table>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+  let fotosTemp = [];
+  let registros = JSON.parse(localStorage.getItem('pickingRegistros')) || [];
+
+  const video = document.getElementById('video');
+  const preview = document.getElementById('preview');
+  const tabla = document.getElementById('tabla');
+  const productoSelect = document.getElementById('producto');
+  const cantidadInput = document.getElementById('cantidad');
+  const btnFoto = document.getElementById('btnFoto');
+  const btnGuardar = document.getElementById('guardar');
+  const btnGenerarPDF = document.getElementById('generarPDF');
+  const btnBorrarTodo = document.getElementById('borrarTodo');
+
+  // Iniciar cámara
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "environment" } } })
+  .then(stream => video.srcObject = stream)
+  .catch(err => {
+    console.warn("Cámara trasera no disponible, usando cámara por defecto.");
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => video.srcObject = stream)
+      .catch(() => alert('No se pudo acceder a ninguna cámara.'));
+  });
+
+
+  // Tomar foto
+  btnFoto.addEventListener('click', () => {
+    if (!productoSelect.value) {
+      alert('Selecciona un producto antes de tomar fotos.');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const foto = canvas.toDataURL('image/jpeg', 0.7);
+    fotosTemp.push(foto);
+    const img = document.createElement('img');
+    img.src = foto;
+    preview.appendChild(img);
+  });
+
+  // Mostrar tabla
+  function mostrarTabla() {
+    tabla.innerHTML = '';
+    registros.forEach((r, i) => {
+      const fotosHTML = r.fotos.map(f => `<img src="${f}" style="max-height:50px;">`).join(' ');
+      tabla.innerHTML += `
+        <tr>
+          <td>${r.producto}</td>
+          <td>${r.cantidad}</td>
+          <td>${fotosHTML}</td>
+          <td><button onclick="eliminarRegistro(${i})" style="background:#dc3545; color:white; border:none; padding:5px; cursor:pointer;">X</button></td>
+        </tr>`;
+    });
+  }
+
+  // Guardar producto con fotos
+  btnGuardar.addEventListener('click', () => {
+    const producto = productoSelect.value;
+    const cantidad = parseInt(cantidadInput.value);
+    if (!producto) return alert('Selecciona un producto.');
+    if (!cantidad || cantidad < 1) return alert('Ingresa una cantidad válida.');
+    if (fotosTemp.length === 0) return alert('Toma al menos una foto.');
+
+    registros.push({ producto, cantidad, fotos: fotosTemp });
+    localStorage.setItem('pickingRegistros', JSON.stringify(registros));
+
+    // Reset
+    fotosTemp = [];
+    preview.innerHTML = '';
+    productoSelect.value = '';
+    cantidadInput.value = '';
+
+    mostrarTabla();
+    alert('Producto agregado correctamente.');
+  });
+
+  // Eliminar registro
+  function eliminarRegistro(idx) {
+    registros.splice(idx,1);
+    localStorage.setItem('pickingRegistros', JSON.stringify(registros));
+    mostrarTabla();
+  }
+
+  // Generar PDF
+  btnGenerarPDF.addEventListener('click', async () => {
+    if (registros.length === 0) return alert('No hay registros para generar PDF.');
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    let y = 10;
+
+    for (const [idx, reg] of registros.entries()) {
+      pdf.setFontSize(12);
+      pdf.text(`Producto: ${reg.producto}`, 10, y);
+      pdf.text(`Cantidad: ${reg.cantidad}`, 10, y + 6);
+
+      let x = 10;
+      let imgW = 45;
+      let imgH = 35;
+      let imgY = y + 10;
+
+      for (const foto of reg.fotos) {
+        if (x + imgW > 190) {
+          x = 10;
+          imgY += imgH + 10;
+        }
+        pdf.addImage(foto, 'JPEG', x, imgY, imgW, imgH);
+        x += imgW + 5;
+      }
+      y = imgY + imgH + 20;
+      if (y > 270 && idx !== registros.length - 1) {
+        pdf.addPage();
+        y = 10;
+      }
+    }
+    pdf.save('reporte_picking.pdf');
+  });
+
+  // Borrar todo
+  btnBorrarTodo.addEventListener('click', () => {
+    if (confirm('¿Seguro quieres eliminar TODOS los registros?')) {
+      registros = [];
+      fotosTemp = [];
+      localStorage.removeItem('pickingRegistros');
+      preview.innerHTML = '';
+      mostrarTabla();
+    }
+  });
+
+  // Mostrar tabla al cargar página
+  mostrarTabla();
+</script>
+
+</body>
+</html>
+ 
